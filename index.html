@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Grab a Pixel</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a1a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Grab a Pixel">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #1a1a2e;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  font-family: 'Segoe UI', sans-serif;
+  color: #fff;
+  touch-action: manipulation;
+  user-select: none;
+}
+#header {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px 6px;
+}
+#level-badge {
+  background: linear-gradient(135deg,#f5a623,#e67e22);
+  border-radius: 20px; padding: 6px 18px;
+  font-weight: 900; font-size: 16px;
+  box-shadow: 0 3px 10px rgba(245,166,35,.4);
+}
+#score-badge {
+  background: #16213e; border: 2px solid #0f3460;
+  border-radius: 20px; padding: 6px 18px;
+  font-weight: bold; font-size: 16px; color: #e94560;
+}
+#game-canvas { display: block; cursor: default; }
+
+#progress-wrap {
+  width: 100%; max-width: 440px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 16px; font-size: 12px; color: #888;
+}
+#progress-bar-bg {
+  flex: 1; height: 8px; background: #0f3460;
+  border-radius: 4px; overflow: hidden;
+}
+#progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg,#2ecc71,#27ae60);
+  border-radius: 4px; transition: width .3s; width: 0%;
+}
+
+#shooters-label {
+  font-size: 11px; color: #555; text-transform: uppercase;
+  letter-spacing: 1px; margin: 4px 0 6px; text-align: center;
+}
+#shooters-row {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 6px; padding: 0 12px 6px;
+  max-width: 200px; margin: 0 auto;
+}
+.shooter {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 2px; cursor: pointer; transition: transform .1s;
+}
+.shooter:active { transform: scale(.88); }
+.shooter.depleted { opacity: .25; pointer-events: none; }
+.shooter-body {
+  width: 38px; height: 38px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 12px; color: #fff;
+  text-shadow: 0 1px 4px rgba(0,0,0,.5);
+  box-shadow: 0 4px 14px rgba(0,0,0,.4);
+  border: 2px solid rgba(255,255,255,.25);
+  position: relative;
+}
+.shooter-body::after {
+  content: ''; position: absolute;
+  top: 4px; left: 5px; width: 8px; height: 8px;
+  border-radius: 50%; background: rgba(255,255,255,.3);
+}
+.shooter-name { font-size: 10px; color: #888; font-weight: bold; }
+.shooter.next .shooter-name { color: #f5a623; }
+.shooter.next .shooter-body { box-shadow: 0 0 20px 4px rgba(255,255,255,0.3), 0 4px 14px rgba(0,0,0,.4); }
+.ammo-fill {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  border-radius: 0 0 50% 50%;
+  transition: height 0.3s;
+  pointer-events: none;
+}
+
+#bottom-btns {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px auto 0;
+  z-index: 10;
+}
+#game-wrap {
+  position: relative;
+  display: block;
+  text-align: center;
+}
+.btn {
+  padding: 8px 14px; border: none; border-radius: 22px;
+  font-size: 13px; font-weight: bold; cursor: pointer;
+  transition: transform .1s;
+}
+.btn:active { transform: scale(.93); }
+.btn-red  { background: linear-gradient(135deg,#e94560,#c0392b); color:#fff; box-shadow:0 4px 14px rgba(233,69,96,.4); }
+.btn-blue { background: linear-gradient(135deg,#3498db,#2980b9); color:#fff; box-shadow:0 4px 14px rgba(52,152,219,.4); }
+
+#overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.8); align-items: center;
+  justify-content: center; z-index: 100; flex-direction: column;
+}
+#overlay.show { display: flex; }
+#overlay-box {
+  background: #16213e; border: 3px solid #e94560;
+  border-radius: 24px; padding: 40px 50px; text-align: center;
+}
+#menu-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.92); align-items: flex-start;
+  justify-content: center; z-index: 200; overflow-y: auto;
+}
+#menu-overlay.show { display: flex; }
+#menu-box {
+  background: #16213e; border: 3px solid #0f3460;
+  border-radius: 24px; padding: 24px 20px; text-align: center;
+  margin: 20px; width: 100%; max-width: 360px;
+}
+#menu-box h2 { font-size: 22px; font-weight: 900; margin-bottom: 16px; color: #f5a623; }
+#level-grid {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 16px;
+}
+.lvl-btn {
+  padding: 10px 0; border: none; border-radius: 10px; font-size: 13px;
+  font-weight: bold; cursor: pointer; transition: transform .1s;
+  background: #0f3460; color: #fff;
+}
+.lvl-btn:active { transform: scale(.9); }
+.lvl-btn.current { background: linear-gradient(135deg,#f5a623,#e67e22); color:#fff; }
+.btn-gray { background: #333; color: #aaa; }
+#overlay-title { font-size: 38px; font-weight: 900; margin-bottom: 8px; }
+#overlay-sub   { font-size: 18px; color: #f5a623; margin-bottom: 24px; }
+#overlay-btn {
+  padding: 14px 40px; border: none; border-radius: 28px;
+  font-size: 18px; font-weight: bold; cursor: pointer;
+  background: linear-gradient(135deg,#e94560,#c0392b);
+  color: #fff; box-shadow: 0 4px 16px rgba(233,69,96,.4);
+}
+</style>
+</head>
+<body>
+
+<div id="bottom-btns">
+  <button class="btn btn-blue" onclick="restartLevel()">↺ Restart</button>
+  <button class="btn btn-red"  onclick="nextLevel()">Skip →</button>
+  <button class="btn btn-gray" onclick="openMenu()">☰ Menu</button>
+</div>
+
+<div id="header">
+  <div id="level-badge">Level <span id="level-num">1</span></div>
+  <div id="score-badge">⭐ <span id="score-num">0</span></div>
+</div>
+
+<div id="game-wrap">
+<canvas id="game-canvas"></canvas>
+</div>
+
+<div id="progress-wrap">
+  <span id="pct-text">0%</span>
+  <div id="progress-bar-bg"><div id="progress-bar"></div></div>
+  <span id="rem-text">0 left</span>
+</div>
+
+<div id="waiting-label" style="color:#aaa;font-size:11px;letter-spacing:.08em;text-align:center;margin-top:6px;">WAITING — TAP TO RESEND</div>
+<div id="waiting-row" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:0 12px;max-width:260px;margin:0 auto;"></div>
+
+<div id="shooters-label">Choose a color to send on the belt</div>
+<div id="shooters-row"></div>
+
+<div id="menu-overlay">
+  <div id="menu-box">
+    <h2>Select Level</h2>
+    <div id="level-grid"></div>
+    <div style="display:flex;gap:8px;justify-content:center;margin-top:4px">
+      <button class="btn btn-gray" onclick="closeMenu()">✕ Close</button>
+      <button class="btn btn-red" onclick="resetProgress()">↺ Reset All</button>
+    </div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div id="overlay-box">
+    <div id="overlay-title"></div>
+    <div id="overlay-sub"></div>
+    <button id="overlay-btn" onclick="handleOverlay()"></button>
+  </div>
+</div>
+
+<script>
+// ── PALETTE ──────────────────────────────────────────────────────────
+const PALETTE = [
+  { hex:'#e74c3c', name:'Red'    },
+  { hex:'#3498db', name:'Blue'   },
+  { hex:'#2ecc71', name:'Green'  },
+  { hex:'#f39c12', name:'Yellow' },
+  { hex:'#9b59b6', name:'Purple' },
+  { hex:'#1abc9c', name:'Teal'   },
+  { hex:'#e67e22', name:'Orange' },
+  { hex:'#e91e8c', name:'Pink'   },
+];
+
+// ── LEVELS ───────────────────────────────────────────────────────────
+// 0 = empty, 1..8 = PALETTE[0..7]
+const LEVELS = [
+  { name:'Heart', cols:11, rows:10, art:[
+    [0,0,1,1,0,0,0,1,1,0,0],
+    [0,1,1,1,1,0,1,1,1,1,0],
+    [1,1,1,1,1,0,1,1,1,1,1],
+    [1,1,1,1,1,1,1,1,1,1,1],
+    [1,1,1,1,1,1,1,1,1,1,1],
+    [0,1,1,1,1,1,1,1,1,1,0],
+    [0,0,1,1,1,1,1,1,1,0,0],
+    [0,0,0,1,1,1,1,1,0,0,0],
+    [0,0,0,0,1,1,1,0,0,0,0],
+    [0,0,0,0,0,1,0,0,0,0,0],
+  ]},
+  { name:'Star', cols:13, rows:9, art:[
+    [0,0,0,0,0,0,4,0,0,0,0,0,0],
+    [0,0,0,0,0,4,4,4,0,0,0,0,0],
+    [4,4,4,4,4,4,4,4,4,4,4,4,4],
+    [0,4,4,4,4,4,4,4,4,4,4,4,0],
+    [0,0,4,4,4,4,4,4,4,4,4,0,0],
+    [0,0,0,4,4,0,0,0,4,4,0,0,0],
+    [0,0,4,4,0,0,0,0,0,4,4,0,0],
+    [0,4,4,0,0,0,0,0,0,0,4,4,0],
+    [4,4,0,0,0,0,0,0,0,0,0,4,4],
+  ]},
+  { name:'Smiley', cols:11, rows:11, art:[
+    [0,0,1,1,1,1,1,1,1,0,0],
+    [0,1,1,1,1,1,1,1,1,1,0],
+    [1,1,0,0,1,1,1,0,0,1,1],
+    [1,1,0,2,1,1,1,2,0,1,1],
+    [1,1,0,0,1,1,1,0,0,1,1],
+    [1,1,1,1,1,1,1,1,1,1,1],
+    [1,1,2,1,1,1,1,1,2,1,1],
+    [1,1,1,2,1,1,1,2,1,1,1],
+    [1,1,1,1,2,2,2,1,1,1,1],
+    [0,1,1,1,1,1,1,1,1,1,0],
+    [0,0,1,1,1,1,1,1,1,0,0],
+  ]},
+  { name:'House', cols:14, rows:14, art:[
+    [0,0,0,0,0,0,1,1,0,0,0,0,0,0],
+    [0,0,0,0,0,1,1,1,1,0,0,0,0,0],
+    [0,0,0,0,1,1,1,1,1,1,0,0,0,0],
+    [0,0,0,1,1,1,1,1,1,1,1,0,0,0],
+    [0,0,1,1,1,1,1,1,1,1,1,1,0,0],
+    [0,1,1,1,1,1,1,1,1,1,1,1,1,0],
+    [0,0,2,2,2,2,2,2,2,2,2,2,0,0],
+    [0,0,2,2,2,2,2,2,2,2,2,2,0,0],
+    [0,0,2,2,3,3,2,2,3,3,2,2,0,0],
+    [0,0,2,2,3,3,2,2,3,3,2,2,0,0],
+    [0,0,2,2,2,2,2,2,2,2,2,2,0,0],
+    [0,0,2,2,2,4,4,4,4,2,2,2,0,0],
+    [0,0,2,2,2,4,4,4,4,2,2,2,0,0],
+    [0,0,2,2,2,2,2,2,2,2,2,2,0,0],
+  ]},
+  { name:'Rainbow Fish', cols:16, rows:12, art:[
+    [0,0,0,0,0,0,0,0,0,0,0,0,5,5,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,5,5,5,5,0],
+    [0,0,2,2,0,3,3,0,4,4,0,5,5,5,5,5],
+    [0,2,2,2,2,3,3,3,4,4,4,5,5,5,5,5],
+    [2,2,2,2,2,2,3,3,3,4,4,4,5,5,5,5],
+    [2,2,1,2,2,2,2,3,3,3,4,4,4,5,5,5],
+    [2,2,2,2,2,2,2,3,3,3,4,4,4,5,5,5],
+    [0,2,2,2,2,2,3,3,3,4,4,4,5,5,5,5],
+    [0,0,2,2,2,3,3,3,4,4,4,5,5,5,5,5],
+    [0,0,0,2,3,3,0,4,4,0,5,5,5,5,5,0],
+    [0,0,0,0,0,0,0,0,0,0,0,5,5,5,5,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,5,5,0,0],
+  ]},
+  { name:'Rocket', cols:14, rows:16, art:[
+    [0,0,0,0,0,0,5,5,0,0,0,0,0,0],
+    [0,0,0,0,0,5,5,5,5,0,0,0,0,0],
+    [0,0,0,0,5,5,5,5,5,5,0,0,0,0],
+    [0,0,0,0,5,5,4,4,5,5,0,0,0,0],
+    [0,0,0,0,5,5,4,4,5,5,0,0,0,0],
+    [0,0,0,5,5,5,5,5,5,5,5,0,0,0],
+    [0,0,0,5,5,5,5,5,5,5,5,0,0,0],
+    [0,0,0,5,5,5,5,5,5,5,5,0,0,0],
+    [0,0,0,5,5,5,5,5,5,5,5,0,0,0],
+    [0,0,0,5,5,5,5,5,5,5,5,0,0,0],
+    [0,0,1,5,5,5,5,5,5,5,5,1,0,0],
+    [0,1,1,1,5,5,5,5,5,5,1,1,1,0],
+    [1,1,1,1,1,5,5,5,5,1,1,1,1,1],
+    [0,0,1,1,0,0,3,3,0,0,1,1,0,0],
+    [0,0,0,0,0,3,3,3,3,0,0,0,0,0],
+    [0,0,0,0,3,3,3,3,3,3,0,0,0,0],
+  ]},
+  { name:'Diamond', cols:15, rows:15, art:[
+    [0,0,0,0,0,0,0,4,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,4,4,4,0,0,0,0,0,0],
+    [0,0,0,0,0,4,4,3,4,4,0,0,0,0,0],
+    [0,0,0,0,4,4,3,3,3,4,4,0,0,0,0],
+    [0,0,0,4,4,3,3,2,3,3,4,4,0,0,0],
+    [0,0,4,4,3,3,2,2,2,3,3,4,4,0,0],
+    [0,4,4,3,3,2,2,1,2,2,3,3,4,4,0],
+    [4,4,3,3,2,2,1,1,1,2,2,3,3,4,4],
+    [0,4,4,3,3,2,2,1,2,2,3,3,4,4,0],
+    [0,0,4,4,3,3,2,2,2,3,3,4,4,0,0],
+    [0,0,0,4,4,3,3,2,3,3,4,4,0,0,0],
+    [0,0,0,0,4,4,3,3,3,4,4,0,0,0,0],
+    [0,0,0,0,0,4,4,3,4,4,0,0,0,0,0],
+    [0,0,0,0,0,0,4,4,4,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,4,0,0,0,0,0,0,0],
+  ]},
+  { name:'Skull', cols:16, rows:16, art:[
+    [0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0],
+    [0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0],
+    [0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+    [0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0],
+    [0,1,1,0,0,0,1,1,1,1,0,0,0,1,1,0],
+    [0,1,1,0,2,0,1,1,1,1,0,2,0,1,1,0],
+    [0,1,1,0,0,0,1,1,1,1,0,0,0,1,1,0],
+    [0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0],
+    [0,0,1,1,1,1,0,1,1,0,1,1,1,1,0,0],
+    [0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0],
+    [0,0,1,1,3,3,1,1,1,1,3,3,1,1,0,0],
+    [0,0,1,3,3,3,3,1,1,3,3,3,3,1,0,0],
+    [0,0,1,3,3,3,3,1,1,3,3,3,3,1,0,0],
+    [0,0,1,1,3,3,1,1,1,1,3,3,1,1,0,0],
+    [0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  ]},
+  { name:'Christmas Tree', cols:13, rows:13, art:[
+    [0,0,0,0,0,0,4,0,0,0,0,0,0],
+    [0,0,0,0,0,3,3,3,0,0,0,0,0],
+    [0,0,0,0,3,3,3,3,3,0,0,0,0],
+    [0,0,0,3,3,3,3,3,3,3,0,0,0],
+    [0,0,3,3,3,3,3,3,3,3,3,0,0],
+    [0,3,3,3,3,3,3,3,3,3,3,3,0],
+    [3,3,3,3,3,3,3,3,3,3,3,3,3],
+    [0,0,0,3,3,3,3,3,3,3,0,0,0],
+    [0,0,3,3,3,3,3,3,3,3,3,0,0],
+    [0,3,3,3,3,3,3,3,3,3,3,3,0],
+    [3,3,3,3,3,3,3,3,3,3,3,3,3],
+    [0,0,0,0,0,1,1,1,0,0,0,0,0],
+    [0,0,0,0,0,1,1,1,0,0,0,0,0],
+  ]},
+  { name:'Crown', cols:13, rows:9, art:[
+    [4,0,0,4,0,0,4,0,0,4,0,0,4],
+    [4,4,0,4,4,0,4,0,4,4,0,4,4],
+    [4,4,4,4,4,4,4,4,4,4,4,4,4],
+    [4,4,4,4,4,4,4,4,4,4,4,4,4],
+    [4,4,4,5,4,4,5,4,4,5,4,4,4],
+    [4,4,4,4,4,4,4,4,4,4,4,4,4],
+    [4,4,4,4,4,4,4,4,4,4,4,4,4],
+    [0,4,4,4,4,4,4,4,4,4,4,4,0],
+    [0,0,4,4,4,4,4,4,4,4,4,0,0],
+  ]},
+  { name:'Mushroom', cols:13, rows:12, art:[
+    [0,0,0,1,1,1,1,1,1,1,0,0,0],
+    [0,0,1,1,1,1,1,1,1,1,1,0,0],
+    [0,1,1,1,1,1,1,1,1,1,1,1,0],
+    [1,1,1,4,4,1,1,1,4,4,1,1,1],
+    [1,1,1,4,4,1,1,1,4,4,1,1,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [0,1,1,1,1,1,1,1,1,1,1,1,0],
+    [0,0,4,4,4,4,4,4,4,4,4,0,0],
+    [0,0,4,4,4,4,4,4,4,4,4,0,0],
+    [0,0,4,4,4,4,4,4,4,4,4,0,0],
+    [0,0,0,4,4,4,4,4,4,4,0,0,0],
+    [0,0,0,0,4,4,4,4,4,0,0,0,0],
+  ]},
+  { name:'Space Invader', cols:11, rows:8, art:[
+    [0,0,1,0,0,0,0,0,1,0,0],
+    [0,0,0,1,0,0,0,1,0,0,0],
+    [0,0,1,1,1,1,1,1,1,0,0],
+    [0,1,1,0,1,1,1,0,1,1,0],
+    [1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,1,1,1,1,1,1,1,0,1],
+    [1,0,1,0,0,0,0,0,1,0,1],
+    [0,0,0,1,1,0,1,1,0,0,0],
+  ]},
+  { name:'Butterfly', cols:15, rows:11, art:[
+    [1,1,1,0,0,0,0,0,0,0,0,0,1,1,1],
+    [1,1,1,1,2,0,0,0,0,0,2,1,1,1,1],
+    [0,1,1,1,1,2,0,0,0,2,1,1,1,1,0],
+    [0,0,1,1,1,1,2,0,2,1,1,1,1,0,0],
+    [0,0,0,1,1,1,1,3,1,1,1,1,0,0,0],
+    [0,0,0,0,1,1,1,3,1,1,1,0,0,0,0],
+    [0,0,0,1,1,1,1,3,1,1,1,1,0,0,0],
+    [0,0,1,1,1,1,2,0,2,1,1,1,1,0,0],
+    [0,1,1,1,1,2,0,0,0,2,1,1,1,1,0],
+    [1,1,1,1,2,0,0,0,0,0,2,1,1,1,1],
+    [1,1,1,0,0,0,0,0,0,0,0,0,1,1,1],
+  ]},
+  { name:'Cat', cols:13, rows:12, art:[
+    [7,7,0,0,0,0,0,0,0,0,0,7,7],
+    [7,7,7,0,0,0,0,0,0,0,7,7,7],
+    [0,7,7,7,7,7,7,7,7,7,7,7,0],
+    [0,7,7,0,0,7,7,7,0,0,7,7,0],
+    [0,7,7,0,2,7,7,7,2,0,7,7,0],
+    [0,7,7,0,0,7,7,7,0,0,7,7,0],
+    [0,7,7,7,7,7,7,7,7,7,7,7,0],
+    [0,7,7,7,1,7,7,7,1,7,7,7,0],
+    [0,7,7,1,7,7,7,7,7,1,7,7,0],
+    [0,7,7,7,7,7,1,7,7,7,7,7,0],
+    [0,0,7,7,7,7,7,7,7,7,7,0,0],
+    [0,0,0,7,7,7,7,7,7,7,0,0,0],
+  ]},
+  { name:'Sun', cols:13, rows:13, art:[
+    [0,0,4,0,0,0,4,0,0,0,4,0,0],
+    [0,0,0,4,0,0,4,0,0,4,0,0,0],
+    [4,4,0,0,4,4,4,4,4,0,0,4,4],
+    [0,0,4,4,4,4,4,4,4,4,4,0,0],
+    [0,0,4,4,4,4,4,4,4,4,4,0,0],
+    [4,4,4,4,4,4,4,4,4,4,4,4,4],
+    [4,4,4,4,4,4,4,4,4,4,4,4,4],
+    [4,4,4,4,4,4,4,4,4,4,4,4,4],
+    [0,0,4,4,4,4,4,4,4,4,4,0,0],
+    [0,0,4,4,4,4,4,4,4,4,4,0,0],
+    [4,4,0,0,4,4,4,4,4,0,0,4,4],
+    [0,0,0,4,0,0,4,0,0,4,0,0,0],
+    [0,0,4,0,0,0,4,0,0,0,4,0,0],
+  ]},
+  { name:'Anchor', cols:13, rows:14, art:[
+    [0,0,0,0,4,4,4,4,4,0,0,0,0],
+    [0,0,0,4,4,4,4,4,4,4,0,0,0],
+    [0,0,0,4,4,0,0,0,4,4,0,0,0],
+    [0,0,0,0,4,4,0,4,4,0,0,0,0],
+    [0,0,0,0,0,4,4,4,0,0,0,0,0],
+    [0,0,0,0,0,4,4,4,0,0,0,0,0],
+    [4,4,4,4,4,4,4,4,4,4,4,4,4],
+    [4,4,4,4,4,4,4,4,4,4,4,4,4],
+    [0,0,0,0,0,4,4,4,0,0,0,0,0],
+    [0,0,0,0,0,4,4,4,0,0,0,0,0],
+    [0,0,0,0,0,4,4,4,0,0,0,0,0],
+    [0,0,4,4,4,4,4,4,4,4,4,0,0],
+    [0,0,0,4,4,4,4,4,4,4,0,0,0],
+    [0,0,4,4,4,4,4,4,4,4,4,0,0],
+  ]},
+  { name:'Flower', cols:13, rows:13, art:[
+    [0,0,0,0,0,8,8,8,0,0,0,0,0],
+    [0,0,0,0,8,8,8,8,8,0,0,0,0],
+    [0,0,0,8,8,8,8,8,8,8,0,0,0],
+    [0,0,8,8,8,4,4,4,8,8,8,0,0],
+    [0,8,8,8,4,4,4,4,4,8,8,8,0],
+    [8,8,8,4,4,4,4,4,4,4,8,8,8],
+    [8,8,8,4,4,4,4,4,4,4,8,8,8],
+    [8,8,8,4,4,4,4,4,4,4,8,8,8],
+    [0,8,8,8,4,4,4,4,4,8,8,8,0],
+    [0,0,8,8,8,4,4,4,8,8,8,0,0],
+    [0,0,0,8,8,8,8,8,8,8,0,0,0],
+    [0,0,0,0,8,8,8,8,8,0,0,0,0],
+    [0,0,0,0,0,8,8,8,0,0,0,0,0],
+  ]},
+  { name:'Lightning', cols:9, rows:14, art:[
+    [0,0,0,0,1,1,1,1,0],
+    [0,0,0,1,1,1,1,0,0],
+    [0,0,1,1,1,1,0,0,0],
+    [0,1,1,1,1,0,0,0,0],
+    [1,1,1,1,0,0,0,0,0],
+    [1,1,1,1,1,1,1,0,0],
+    [0,1,1,1,1,1,1,1,0],
+    [0,0,1,1,1,1,1,1,1],
+    [0,0,0,0,0,1,1,1,1],
+    [0,0,0,0,1,1,1,1,0],
+    [0,0,0,1,1,1,1,0,0],
+    [0,0,1,1,1,1,0,0,0],
+    [0,1,1,1,1,0,0,0,0],
+    [1,1,1,0,0,0,0,0,0],
+  ]},
+  { name:'Pac-Man', cols:13, rows:13, art:[
+    [0,0,0,4,4,4,4,4,4,0,0,0,0],
+    [0,0,4,4,4,4,4,4,4,4,0,0,0],
+    [0,4,4,4,4,4,4,4,4,4,4,0,0],
+    [4,4,4,4,4,2,4,4,4,4,4,4,0],
+    [4,4,4,4,4,4,4,4,4,0,0,0,0],
+    [4,4,4,4,4,4,4,0,0,0,0,0,0],
+    [4,4,4,4,4,4,0,0,0,0,0,0,0],
+    [4,4,4,4,4,4,0,0,0,0,0,0,0],
+    [4,4,4,4,4,4,4,0,0,0,0,0,0],
+    [4,4,4,4,4,4,4,4,4,0,0,0,0],
+    [4,4,4,4,4,4,4,4,4,4,4,4,0],
+    [0,4,4,4,4,4,4,4,4,4,4,0,0],
+    [0,0,4,4,4,4,4,4,4,4,0,0,0],
+  ]},
+  { name:'Airplane', cols:16, rows:10, art:[
+    [0,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,2,2,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,2,2,2,2,2,2,0,0,0,0,0],
+    [4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0],
+    [4,4,4,4,4,4,4,2,2,4,4,4,4,4,4,4],
+    [4,4,4,4,4,4,4,2,2,4,4,4,4,4,4,4],
+    [4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0],
+    [0,0,0,0,0,2,2,2,2,2,2,0,0,0,0,0],
+    [0,0,7,7,0,0,0,0,0,0,0,0,7,7,0,0],
+    [0,0,7,0,0,0,0,0,0,0,0,0,7,0,0,0],
+  ]},
+  { name:'Castle', cols:15, rows:14, art:[
+    [2,2,0,0,2,2,0,0,0,2,2,0,0,2,2],
+    [2,2,0,0,2,2,0,0,0,2,2,0,0,2,2],
+    [2,2,2,2,2,2,0,0,0,2,2,2,2,2,2],
+    [2,2,2,2,2,2,6,6,6,2,2,2,2,2,2],
+    [2,2,2,2,2,2,6,6,6,2,2,2,2,2,2],
+    [2,2,2,2,2,2,6,6,6,2,2,2,2,2,2],
+    [6,6,6,6,6,6,6,6,6,6,6,6,6,6,6],
+    [6,6,6,6,6,6,6,6,6,6,6,6,6,6,6],
+    [6,6,6,7,7,6,6,6,6,6,7,7,6,6,6],
+    [6,6,6,7,7,6,6,6,6,6,7,7,6,6,6],
+    [6,6,6,6,6,6,7,7,7,6,6,6,6,6,6],
+    [6,6,6,6,6,6,7,7,7,6,6,6,6,6,6],
+    [6,6,6,6,6,6,7,7,7,6,6,6,6,6,6],
+    [6,6,6,6,6,6,6,6,6,6,6,6,6,6,6],
+  ]},
+  { name:'Car', cols:16, rows:9, art:[
+    [0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0],
+    [0,0,0,1,1,2,2,1,1,2,2,1,1,0,0,0],
+    [0,0,1,1,2,2,2,1,1,2,2,2,1,1,0,0],
+    [0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [0,1,1,0,0,0,1,1,1,1,0,0,0,1,1,0],
+    [0,7,7,7,0,7,7,7,7,7,7,0,7,7,7,0],
+    [0,0,7,0,0,0,7,0,0,7,0,0,0,7,0,0],
+  ]},
+  { name:'Ghost', cols:12, rows:14, art:[
+    [0,0,0,5,5,5,5,5,5,0,0,0],
+    [0,0,5,5,5,5,5,5,5,5,0,0],
+    [0,5,5,5,5,5,5,5,5,5,5,0],
+    [5,5,5,5,5,5,5,5,5,5,5,5],
+    [5,5,1,1,5,5,5,5,1,1,5,5],
+    [5,5,1,1,5,5,5,5,1,1,5,5],
+    [5,5,1,1,5,5,5,5,1,1,5,5],
+    [5,5,5,5,5,5,5,5,5,5,5,5],
+    [5,5,5,5,5,5,5,5,5,5,5,5],
+    [5,5,5,5,2,5,5,2,5,5,5,5],
+    [5,5,5,5,5,2,2,5,5,5,5,5],
+    [5,5,5,5,5,5,5,5,5,5,5,5],
+    [5,5,5,0,5,5,5,5,0,5,5,5],
+    [5,0,0,0,5,5,5,5,0,0,0,5],
+  ]},
+  { name:'Robot', cols:13, rows:15, art:[
+    [0,0,0,4,4,4,4,4,4,4,0,0,0],
+    [0,0,0,4,4,4,4,4,4,4,0,0,0],
+    [0,2,0,4,4,4,4,4,4,4,0,2,0],
+    [0,2,0,4,1,1,4,1,1,4,0,2,0],
+    [0,2,0,4,1,1,4,1,1,4,0,2,0],
+    [0,0,0,4,4,4,4,4,4,4,0,0,0],
+    [0,0,0,4,4,6,4,6,4,4,0,0,0],
+    [0,0,2,2,2,2,2,2,2,2,2,0,0],
+    [0,0,2,2,2,2,2,2,2,2,2,0,0],
+    [0,0,2,2,2,2,2,2,2,2,2,0,0],
+    [0,0,2,2,2,2,2,2,2,2,2,0,0],
+    [0,0,2,2,2,2,2,2,2,2,2,0,0],
+    [2,0,2,2,2,2,2,2,2,2,2,0,2],
+    [2,0,2,2,0,0,0,0,0,2,2,0,2],
+    [2,0,0,0,0,0,0,0,0,0,0,0,2],
+  ]},
+  { name:'Cactus', cols:13, rows:16, art:[
+    [0,0,0,0,0,3,3,3,0,0,0,0,0],
+    [0,0,0,0,0,3,3,3,0,0,0,0,0],
+    [0,3,3,3,0,3,3,3,0,3,3,3,0],
+    [0,3,3,3,0,3,3,3,0,3,3,3,0],
+    [0,3,3,3,3,3,3,3,3,3,3,3,0],
+    [0,0,3,3,3,3,3,3,3,3,3,0,0],
+    [0,0,0,0,3,3,3,3,3,0,0,0,0],
+    [0,0,0,0,3,3,3,3,3,0,0,0,0],
+    [0,8,0,0,3,3,3,3,3,0,0,8,0],
+    [8,8,8,0,3,3,3,3,3,0,8,8,8],
+    [0,8,0,0,3,3,3,3,3,0,0,8,0],
+    [0,0,0,0,3,3,3,3,3,0,0,0,0],
+    [0,0,0,0,3,3,3,3,3,0,0,0,0],
+    [0,0,0,0,3,3,3,3,3,0,0,0,0],
+    [0,0,0,0,3,3,3,3,3,0,0,0,0],
+    [0,0,0,0,3,3,3,3,3,0,0,0,0],
+  ]},
+  { name:'Strawberry', cols:13, rows:14, art:[
+    [0,0,3,3,0,3,3,3,0,3,3,0,0],
+    [0,0,3,3,3,3,3,3,3,3,3,0,0],
+    [0,0,0,3,3,3,3,3,3,3,0,0,0],
+    [0,0,1,1,1,1,1,1,1,1,1,0,0],
+    [0,1,1,1,4,1,1,1,4,1,1,1,0],
+    [0,1,1,1,1,1,4,1,1,1,1,1,0],
+    [1,1,1,4,1,1,1,1,1,4,1,1,1],
+    [1,1,1,1,1,4,1,1,1,1,1,1,1],
+    [1,1,1,4,1,1,1,1,1,4,1,1,1],
+    [0,1,1,1,1,1,4,1,1,1,1,1,0],
+    [0,1,1,1,4,1,1,1,4,1,1,1,0],
+    [0,0,1,1,1,1,1,1,1,1,1,0,0],
+    [0,0,0,1,1,1,1,1,1,1,0,0,0],
+    [0,0,0,0,0,1,1,1,0,0,0,0,0],
+  ]},
+  { name:'Whale', cols:18, rows:11, art:[
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,6],
+    [0,0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,6,0],
+    [0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0],
+    [0,2,2,2,2,2,2,2,6,6,2,2,2,2,2,2,2,0],
+    [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0],
+    [0,2,2,2,2,2,2,2,6,6,2,2,2,2,2,2,2,0],
+    [0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0],
+    [0,0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,6,0],
+    [0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,2,0,0],
+    [0,0,0,0,0,0,0,0,0,2,2,0,0,2,2,0,0,0],
+  ]},
+  { name:'Pumpkin', cols:14, rows:13, art:[
+    [0,0,0,0,0,3,3,3,0,0,0,0,0,0],
+    [0,0,0,0,3,3,3,3,0,0,0,0,0,0],
+    [0,7,7,7,7,7,7,7,7,7,7,7,7,0],
+    [7,7,7,7,7,7,7,7,7,7,7,7,7,7],
+    [7,7,5,5,7,7,7,7,7,7,5,5,7,7],
+    [7,7,5,5,5,7,7,7,7,5,5,5,7,7],
+    [7,7,7,5,5,7,7,7,7,5,5,7,7,7],
+    [7,7,7,7,7,5,5,5,5,7,7,7,7,7],
+    [7,7,5,5,5,7,7,7,7,5,5,5,7,7],
+    [7,7,7,5,5,5,7,7,5,5,5,7,7,7],
+    [7,7,7,7,5,5,5,5,5,5,7,7,7,7],
+    [0,7,7,7,7,7,7,7,7,7,7,7,7,0],
+    [0,0,7,7,7,7,7,7,7,7,7,7,0,0],
+  ]},
+  { name:'Bee', cols:14, rows:12, art:[
+    [0,0,0,0,0,0,4,4,0,0,0,0,0,0],
+    [0,0,0,0,0,4,4,4,4,0,0,0,0,0],
+    [0,2,2,2,0,4,4,4,4,0,2,2,2,0],
+    [2,2,2,2,2,4,4,4,4,2,2,2,2,2],
+    [0,2,2,2,4,4,4,4,4,4,2,2,2,0],
+    [0,0,0,4,4,4,4,4,4,4,4,0,0,0],
+    [0,0,0,7,7,4,4,4,4,7,7,0,0,0],
+    [0,0,0,4,4,4,7,7,4,4,4,0,0,0],
+    [0,0,0,7,7,4,4,4,4,7,7,0,0,0],
+    [0,0,0,4,4,4,4,4,4,4,4,0,0,0],
+    [0,0,0,0,4,4,4,4,4,4,0,0,0,0],
+    [0,0,0,0,0,4,4,4,4,0,0,0,0,0],
+  ]},
+  { name:'Trophy', cols:13, rows:14, art:[
+    [1,4,4,4,4,4,4,4,4,4,4,4,1],
+    [0,4,4,4,4,4,4,4,4,4,4,4,0],
+    [0,4,4,1,4,4,4,4,4,1,4,4,0],
+    [0,4,4,4,1,4,4,4,1,4,4,4,0],
+    [0,4,4,4,4,1,4,1,4,4,4,4,0],
+    [0,0,4,4,4,4,1,4,4,4,4,0,0],
+    [0,0,4,4,4,1,4,1,4,4,4,0,0],
+    [0,0,0,4,1,4,4,4,1,4,0,0,0],
+    [0,0,0,0,4,4,4,4,4,0,0,0,0],
+    [0,0,0,0,7,7,7,7,7,0,0,0,0],
+    [0,0,0,0,7,7,7,7,7,0,0,0,0],
+    [0,0,0,7,7,7,7,7,7,7,0,0,0],
+    [0,0,7,7,7,7,7,7,7,7,7,0,0],
+    [0,0,7,7,7,7,7,7,7,7,7,0,0],
+  ]},
+  { name:'Snail', cols:15, rows:10, art:[
+    [0,0,0,0,7,7,7,7,7,0,0,0,0,0,0],
+    [0,0,0,7,7,7,7,7,7,7,0,0,0,0,0],
+    [0,0,7,7,4,4,7,7,4,4,7,0,0,0,0],
+    [0,0,7,7,4,4,7,7,4,4,7,0,0,0,0],
+    [0,3,3,7,7,7,7,7,7,7,7,3,0,0,0],
+    [3,3,3,3,7,7,7,7,7,7,3,3,3,0,0],
+    [3,3,3,3,3,3,7,7,3,3,3,3,3,3,0],
+    [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+    [0,3,3,3,3,3,3,3,3,3,3,3,3,3,0],
+    [0,0,0,3,3,0,0,0,0,0,3,3,0,0,0],
+  ]},
+  { name:'Alien', cols:13, rows:14, art:[
+    [0,0,0,3,3,3,3,3,3,3,0,0,0],
+    [0,0,3,3,3,3,3,3,3,3,3,0,0],
+    [0,3,3,3,3,3,3,3,3,3,3,3,0],
+    [3,3,3,5,5,3,3,3,5,5,3,3,3],
+    [3,3,3,5,5,3,3,3,5,5,3,3,3],
+    [3,3,3,5,5,3,3,3,5,5,3,3,3],
+    [3,3,3,3,3,3,3,3,3,3,3,3,3],
+    [3,3,3,3,2,3,3,3,2,3,3,3,3],
+    [0,3,3,3,3,2,2,2,3,3,3,3,0],
+    [0,0,3,3,3,3,3,3,3,3,3,0,0],
+    [0,0,3,3,0,0,0,0,0,3,3,0,0],
+    [0,0,3,3,0,0,0,0,0,3,3,0,0],
+    [0,0,3,0,0,0,0,0,0,0,3,0,0],
+    [0,3,3,0,0,0,0,0,0,0,3,3,0],
+  ]},
+  { name:'Boat', cols:15, rows:13, art:[
+    [0,0,0,0,0,0,0,2,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,2,2,0,0,0,0,0,0,0],
+    [0,0,0,0,0,2,2,2,0,0,0,0,0,0,0],
+    [0,0,0,0,2,2,2,2,0,0,0,0,0,0,0],
+    [0,0,0,2,2,2,2,2,0,0,0,0,0,0,0],
+    [0,0,2,2,2,2,2,2,6,6,6,6,6,0,0],
+    [0,2,2,2,2,2,2,2,6,6,6,6,6,6,0],
+    [0,0,0,0,0,7,7,7,7,7,7,7,7,7,7],
+    [0,1,1,1,1,1,1,1,1,1,1,1,1,1,0],
+    [0,1,1,1,1,1,1,1,1,1,1,1,1,1,0],
+    [0,0,1,1,1,1,1,1,1,1,1,1,1,0,0],
+    [0,0,0,1,1,1,1,1,1,1,1,1,0,0,0],
+    [0,0,0,0,1,1,1,1,1,1,1,0,0,0,0],
+  ]},
+  { name:'Ice Cream', cols:13, rows:16, art:[
+    [0,0,8,8,8,8,8,8,8,8,8,0,0],
+    [0,8,8,8,8,8,8,8,8,8,8,8,0],
+    [0,8,8,8,8,8,8,8,8,8,8,8,0],
+    [0,8,8,8,8,8,8,8,8,8,8,8,0],
+    [0,0,2,2,2,2,2,2,2,2,2,0,0],
+    [0,2,2,2,2,2,2,2,2,2,2,2,0],
+    [0,2,2,2,2,2,2,2,2,2,2,2,0],
+    [0,2,2,2,2,2,2,2,2,2,2,2,0],
+    [0,0,2,2,2,2,2,2,2,2,2,0,0],
+    [0,0,0,7,7,7,7,7,7,7,0,0,0],
+    [0,0,0,7,7,7,7,7,7,7,0,0,0],
+    [0,0,0,0,7,7,7,7,7,0,0,0,0],
+    [0,0,0,0,7,7,7,7,7,0,0,0,0],
+    [0,0,0,0,0,7,7,7,0,0,0,0,0],
+    [0,0,0,0,0,7,7,7,0,0,0,0,0],
+    [0,0,0,0,0,0,7,0,0,0,0,0,0],
+  ]},
+];
+
+// ── PROCEDURAL LEVEL GENERATION ───────────────────────────────────────
+function seededRng(seed) {
+  let s = seed ^ 0xdeadbeef;
+  return () => { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (s >>> 0) / 0x100000000; };
+}
+
+function generateLevel(idx) {
+  const rng = seededRng(idx * 7919 + 1234);
+  const numColors = Math.min(2 + Math.floor(idx / 5), 5);
+  const cols = Math.min(10 + Math.floor(idx / 4), 22);
+  const rows = Math.min(10 + Math.floor(idx / 5), 20);
+  const art = Array.from({ length: rows }, () => Array(cols).fill(0));
+
+  // Place 2–5 random filled rectangles per color
+  for (let ci = 1; ci <= numColors; ci++) {
+    const rects = 2 + Math.floor(rng() * 3);
+    for (let k = 0; k < rects; k++) {
+      const w = 2 + Math.floor(rng() * (cols / numColors));
+      const h = 2 + Math.floor(rng() * (rows / numColors));
+      const x = Math.floor(rng() * (cols - w));
+      const y = Math.floor(rng() * (rows - h));
+      for (let r = y; r < y + h; r++)
+        for (let c = x; c < x + w; c++)
+          art[r][c] = ci;
+    }
+  }
+
+  // Ensure at least some pixels exist
+  const filled = art.flat().filter(v => v > 0).length;
+  if (filled < 20) {
+    for (let r = 2; r < rows - 2; r++)
+      for (let c = 2; c < cols - 2; c++)
+        if (art[r][c] === 0 && rng() < 0.4) art[r][c] = 1 + Math.floor(rng() * numColors);
+  }
+
+  return { name: `Level ${idx + 1}`, cols, rows, art };
+}
+
+// ── DIFFICULTY CONFIG ─────────────────────────────────────────────────
+function getLevelConfig(idx) {
+  const speed = Math.min(6 + Math.floor(idx / 3) * 0.8, 14);
+  return { speed };
+}
+
+// ── STATE ─────────────────────────────────────────────────────────────
+let levelIdx = 0, score = 0;
+let grid = [], COLS, ROWS, CELL, BELT;
+let gridX, gridY, canvasW, canvasH;
+let totalPx = 0, clearedPx = 0;
+let colorInitCnt = {}; // initial hp-weighted pixel count per color, set at level start
+let shooters    = [];
+let columns     = [[], [], []]; // 3 column queues
+let deckIdx     = 0;
+let hand        = [];
+let cannons     = [];
+let waiting     = [];   // cannons that finished a lap, waiting for tap
+let effects     = [];
+let TOTAL_STEPS;
+let animId;
+let cannonSpeed = 7;
+let needsCleanup = false;
+
+const canvas = document.getElementById('game-canvas');
+const ctx    = canvas.getContext('2d');
+let lastTime = 0;
+
+// ── SPECIAL PIXEL LOGIC ───────────────────────────────────────────────
+function sprinkleSpecials(idx) { return; // disabled until ammo math is solid
+  // Collect all non-null pixel positions
+  const positions = [];
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (grid[r][c]) positions.push([r, c]);
+  shuffle(positions);
+
+  const place = (special, count, extraProps = {}) => {
+    for (let i = 0; i < count && i < positions.length; i++) {
+      const [r, c] = positions[i];
+      if (!grid[r][c].special) {
+        Object.assign(grid[r][c], { special, ...extraProps });
+        positions.splice(i, 1); // don't reuse
+      }
+    }
+  };
+
+  if (idx >= 2)  place('bonus',   Math.min(2 + Math.floor(idx/3), 6));
+  if (idx >= 4)  place('armored', Math.min(1 + Math.floor(idx/4), 5), { hp: 2 });
+  if (idx >= 6)  place('bomb',    Math.min(1 + Math.floor(idx/6), 3));
+  if (idx >= 8)  place('frozen',  Math.min(1 + Math.floor(idx/5), 4));
+  if (idx >= 10) {
+    // Linked pairs
+    const pairs = Math.min(1 + Math.floor((idx-10)/3), 3);
+    for (let p = 0; p < pairs && positions.length >= 2; p++) {
+      const id = 'link_' + p;
+      const [r1,c1] = positions.shift();
+      const [r2,c2] = positions.shift();
+      grid[r1][c1].special  = 'linked'; grid[r1][c1].linkedId = id;
+      grid[r2][c2].special  = 'linked'; grid[r2][c2].linkedId = id;
+    }
+  }
+}
+
+// Returns points scored (0 if pixel wasn't actually cleared)
+function hitPixel(r, c, cannon) {
+  const cell = grid[r][c];
+  if (!cell) return 0;
+
+  const base = 10;
+  const pts  = cell.special === 'bonus' ? base * 3 : base;
+
+  cell.hp--;
+  if (cell.hp > 0) {
+    cell.cracked = true; // show crack, don't clear yet
+    return Math.floor(pts / 2);
+  }
+
+  // Clear the pixel
+  const special = cell.special;
+  const linkedId = cell.linkedId;
+  const color = cell.color;
+  grid[r][c] = null;
+  clearedPx++;
+  needsCleanup = true;
+
+  // Handle specials on clear
+  if (special === 'bomb') {
+    [[r-1,c],[r+1,c],[r,c-1],[r,c+1],[r-1,c-1],[r-1,c+1],[r+1,c-1],[r+1,c+1]].forEach(([nr,nc]) => {
+      if (nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&grid[nr][nc]) {
+        const nc_color = grid[nr][nc].color;
+        const nc_hp = grid[nr][nc].hp;
+        grid[nr][nc] = null; clearedPx++;
+        deductAmmoFromDeck(nc_color, nc_hp);
+        effects.push({ x: gridX+nc*CELL+CELL/2, y: gridY+nr*CELL+CELL/2,
+          vx:(Math.random()-.5)*120, vy:(Math.random()-.5)*120, color:'#e74c3c', life:1 });
+      }
+    });
+  }
+  if (special === 'linked') {
+    for (let lr = 0; lr < ROWS; lr++)
+      for (let lc = 0; lc < COLS; lc++)
+        if (grid[lr][lc]?.linkedId === linkedId) {
+          const lc_color = grid[lr][lc].color;
+          const lc_hp = grid[lr][lc].hp;
+          grid[lr][lc] = null; clearedPx++;
+          deductAmmoFromDeck(lc_color, lc_hp);
+          effects.push({ x: gridX+lc*CELL+CELL/2, y: gridY+lr*CELL+CELL/2,
+            vx:(Math.random()-.5)*80, vy:(Math.random()-.5)*80, color:'#1abc9c', life:1 });
+        }
+  }
+
+  return pts;
+}
+
+// Deduct ammo only from undealt deck cards (hand/waiting/belt stay fixed)
+function deductAmmoFromDeck(colorIdx, amount) {
+  let rem = amount;
+  for (let i = shooters.length - 1; i >= deckIdx && rem > 0; i--)
+    if (shooters[i].colorIdx === colorIdx) { const d = Math.min(shooters[i].ammo, rem); shooters[i].ammo -= d; rem -= d; }
+}
+
+
+// Remove all shooters (deck, hand, waiting, belt) for colors gone from grid
+function cleanupStaleShooters() {
+  const remaining = new Set();
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (grid[r][c]) remaining.add(grid[r][c].color);
+
+  // Belt cannons
+  for (let i = cannons.length - 1; i >= 0; i--)
+    if (!remaining.has(cannons[i].colorIdx)) cannons.splice(i, 1);
+
+  // Waiting
+  for (let i = waiting.length - 1; i >= 0; i--)
+    if (!remaining.has(waiting[i].colorIdx)) waiting.splice(i, 1);
+
+  // Hand
+  for (let i = 0; i < hand.length; i++)
+    if (hand[i] && !remaining.has(hand[i].colorIdx)) hand[i] = null;
+
+  // Remaining column queues
+  for (let col = 0; col < 3; col++)
+    columns[col] = columns[col].filter(s => remaining.has(s.colorIdx));
+
+  // Refill empty hand slots with valid colors
+  dealHand();
+  renderShooters();
+  renderWaiting();
+}
+
+function shuffle(arr) {
+  for (let i = arr.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+// ── LEVEL SETUP ──────────────────────────────────────────────────────
+function startLevel(idx) {
+  cancelAnimationFrame(animId);
+  levelIdx = idx;
+  cannons  = [];
+  waiting  = [];
+  effects  = [];
+  clearedPx = 0;
+
+  const lvl  = idx < LEVELS.length ? LEVELS[idx] : generateLevel(idx);
+
+  // Fixed canvas — all boards same size, cells shrink with level
+  BELT   = 18;
+  const FIXED = Math.min(window.innerWidth - 16, 360);
+  const avail = FIXED - BELT * 2;
+
+  // Target grid size grows every 4 levels: 12→14→16→18→20→22…
+  const TARGET = Math.min(12 + Math.floor(idx / 4) * 2, 28);
+  COLS = TARGET; ROWS = TARGET;
+  CELL = Math.floor(avail / TARGET);
+
+  canvasW = FIXED;
+  canvasH = FIXED;
+  gridX   = Math.round((FIXED - COLS * CELL) / 2);
+  gridY   = Math.round((FIXED - ROWS * CELL) / 2);
+
+  canvas.width  = canvasW;
+  canvas.height = canvasH;
+  canvas.style.width  = canvasW + 'px';
+  canvas.style.height = canvasH + 'px';
+
+  TOTAL_STEPS = 2 * (COLS + ROWS);
+
+  // Center the level's art within the TARGET grid
+  const artCols = lvl.cols, artRows = lvl.rows;
+  const offR = Math.floor((TARGET - artRows) / 2);
+  const offC = Math.floor((TARGET - artCols) / 2);
+
+  // grid[r][c] = null | { color, special, hp, linkedId, cracked }
+  grid = []; totalPx = 0;
+  for (let r = 0; r < ROWS; r++) {
+    grid[r] = [];
+    for (let c = 0; c < COLS; c++) {
+      const ar = r - offR, ac = c - offC;
+      const v = (ar >= 0 && ar < artRows && ac >= 0 && ac < artCols && lvl.art[ar])
+        ? (lvl.art[ar][ac] || 0) : 0;
+      grid[r][c] = v === 0 ? null : { color: v-1, special: null, hp: 1, linkedId: null };
+      if (v !== 0) totalPx++;
+    }
+  }
+
+  // Fill empty space with background pixels in multiple colors
+  {
+    const fillDensity = Math.min(0.3 + idx * 0.025, 0.95);
+    const artColors = new Set();
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r][c]) artColors.add(grid[r][c].color);
+
+    // Use all remaining palette colors as background (up to what's available)
+    const bgColors = [];
+    for (let ci = 0; ci < 8; ci++) if (!artColors.has(ci)) bgColors.push(ci);
+
+    if (bgColors.length > 0) {
+      const rng = seededRng(idx * 31337);
+      // Voronoi seeds for background color regions
+      const numRegions = Math.min(2 + Math.floor(idx / 4), bgColors.length);
+      const seeds = bgColors.slice(0, numRegions).map(col => ({
+        r: rng() * ROWS, c: rng() * COLS, color: col
+      }));
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (!grid[r][c] && rng() < fillDensity) {
+            let best = seeds[0], bestD = Infinity;
+            for (const s of seeds) { const d = (s.r-r)**2+(s.c-c)**2; if (d < bestD) { bestD=d; best=s; } }
+            grid[r][c] = { color: best.color, special: null, hp: 1, linkedId: null };
+            totalPx++;
+          }
+        }
+      }
+    }
+  }
+
+  // Levels 3+ must have at least 2 colors — replace ~half the pixels of color 0 with color 1
+  if (idx >= 2) {
+    const colors = new Set();
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r][c]) colors.add(grid[r][c].color);
+    if (colors.size < 2) {
+      const cells = [];
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r][c]) cells.push([r,c]);
+      const half = Math.floor(cells.length / 2);
+      for (let k = cells.length - 1; k > 0; k--) { const j = Math.floor(Math.random()*(k+1)); [cells[k],cells[j]]=[cells[j],cells[k]]; }
+      for (let k = 0; k < half; k++) grid[cells[k][0]][cells[k][1]].color = 1;
+    }
+  }
+
+  // Use level config
+  const cfg = getLevelConfig(idx);
+  cannonSpeed = cfg.speed;
+
+  // Sprinkle special pixels
+  sprinkleSpecials(idx);
+
+  // Build shooter deck: split each color into chunks of ~20 shots each
+  const cnt = {};
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (grid[r][c]) cnt[grid[r][c].color] = (cnt[grid[r][c].color] || 0) + grid[r][c].hp;
+  colorInitCnt = Object.assign({}, cnt);
+  totalPx = Object.values(cnt).reduce((a,b)=>a+b, 0);
+  const MIN_AMMO = 5;
+  const MAX_PER_CARD = Math.max(10, Math.round(totalPx / 8));
+  shooters = [];
+  for (const [ci, n] of Object.entries(cnt)) {
+    const maxParts = Math.floor(n / MIN_AMMO);
+    const parts = Math.min(Math.ceil(n / MAX_PER_CARD), Math.max(1, maxParts));
+    if (parts === 1) {
+      shooters.push({ colorIdx: +ci, ammo: n, totalAmmo: n });
+    } else {
+      // Random split: each chunk guaranteed >= MIN_AMMO
+      const remaining = n - MIN_AMMO * parts;
+      const chunks = Array(parts).fill(MIN_AMMO);
+      for (let r2 = 0; r2 < remaining; r2++) chunks[Math.floor(Math.random() * parts)]++;
+      for (const a of chunks) if (a > 0) shooters.push({ colorIdx: +ci, ammo: a, totalAmmo: a });
+    }
+  }
+
+  // Shuffle deck so colors are mixed
+  for (let i = shooters.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shooters[i], shooters[j]] = [shooters[j], shooters[i]];
+  }
+
+  // Split into 3 column queues (round-robin)
+  columns = [[], [], []];
+  shooters.forEach((s, i) => columns[i % 3].push(s));
+
+  deckIdx = 0;
+  hand = [];
+
+  document.getElementById('level-num').textContent = idx + 1;
+  document.getElementById('overlay').classList.remove('show');
+  renderShooters();
+  renderWaiting();
+  updateProgress();
+
+  lastTime = performance.now();
+  loop(lastTime);
+}
+
+// ── BELT POSITION MATH ────────────────────────────────────────────────
+function beltPosToXY(t) {
+  const s = ((t % TOTAL_STEPS) + TOTAL_STEPS) % TOTAL_STEPS;
+  const cs = CELL, bx = gridX, by = gridY;
+  if (s < COLS) {
+    // Top: left → right
+    return { x: bx + s * cs + cs/2, y: by - BELT/2 };
+  } else if (s < COLS + ROWS) {
+    const r = s - COLS;
+    return { x: bx + COLS * cs + BELT/2, y: by + r * cs + cs/2 };
+  } else if (s < 2*COLS + ROWS) {
+    const c = COLS - 1 - (s - COLS - ROWS);
+    return { x: bx + c * cs + cs/2, y: by + ROWS * cs + BELT/2 };
+  } else {
+    const r = ROWS - 1 - (s - 2*COLS - ROWS);
+    return { x: bx - BELT/2, y: by + r * cs + cs/2 };
+  }
+}
+
+function isFrozenBlocked(r, c) {
+  if (!grid[r][c] || grid[r][c].special !== 'frozen') return false;
+  // frozen: blocked if any orthogonal neighbor still exists
+  return [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].some(
+    ([nr,nc]) => nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&grid[nr][nc]!==null
+  );
+}
+
+function getTargetPixel(step, colorIdx) {
+  const s = Math.floor(((step % TOTAL_STEPS) + TOTAL_STEPS) % TOTAL_STEPS);
+  // Only the first (outermost) pixel is accessible — blocked by other colors
+  const check = (r, c) => {
+    const cell = grid[r][c];
+    if (!cell) return null;
+    return { r, c, colorMatch: colorIdx === -1 || cell.color === colorIdx };
+  };
+
+  if (s < COLS) {
+    const c = s;
+    for (let r = 0; r < ROWS; r++) { const res = check(r, c); if (res) return res; }
+  } else if (s < COLS + ROWS) {
+    const row = s - COLS;
+    for (let c = COLS-1; c >= 0; c--) { const res = check(row, c); if (res) return res; }
+  } else if (s < 2*COLS + ROWS) {
+    const c = COLS - 1 - (s - COLS - ROWS);
+    for (let r = ROWS-1; r >= 0; r--) { const res = check(r, c); if (res) return res; }
+  } else {
+    const row = ROWS - 1 - (s - 2*COLS - ROWS);
+    for (let c = 0; c < COLS; c++) { const res = check(row, c); if (res) return res; }
+  }
+  return null;
+}
+
+// Returns a shooter for a color still on the grid, or null if grid is clear
+function dealHand() { /* no-op — all cards shown directly */ }
+
+function rescueShooter() {
+  const cnt = {};
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (grid[r][c]) cnt[grid[r][c].color] = (cnt[grid[r][c].color] || 0) + 1;
+  const entries = Object.entries(cnt);
+  if (!entries.length) return null;
+  // Pick the color with the most remaining pixels
+  entries.sort((a, b) => b[1] - a[1]);
+  const [ci, n] = entries[0];
+  return { colorIdx: +ci, ammo: n, totalAmmo: n };
+}
+
+// ── ADD CANNON ────────────────────────────────────────────────────────
+function sendShooter(colIdx) {
+  if (!columns[colIdx] || columns[colIdx].length === 0) return;
+  const sh = columns[colIdx].shift();
+  cannons.push({
+    colorIdx: sh.colorIdx,
+    ammo: sh.ammo,
+    totalAmmo: sh.totalAmmo,
+    t:        COLS + ROWS,
+    endT:     COLS + ROWS + TOTAL_STEPS,
+    speed:    cannonSpeed,
+    lastStep: -1,
+    fireAnim: null,
+    pulse:    0,
+  });
+  renderShooters();
+}
+
+// ── GAME LOOP ─────────────────────────────────────────────────────────
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.1);
+  lastTime = now;
+
+  // Update cannons
+  for (let i = cannons.length - 1; i >= 0; i--) {
+    const cannon = cannons[i];
+    cannon.t += cannon.speed * dt;
+
+    const step = Math.floor(cannon.t) % TOTAL_STEPS;
+    if (step !== cannon.lastStep) {
+      cannon.lastStep = step;
+      if (cannon.ammo > 0) {
+        const tgt = getTargetPixel(step, cannon.colorIdx);
+        if (tgt && tgt.colorMatch) {
+          const cpos = beltPosToXY(cannon.t);
+          const beamColor = PALETTE[cannon.colorIdx].hex;
+          const pts = hitPixel(tgt.r, tgt.c, cannon);
+          if (pts > 0) {
+            score += pts;
+            cannon.ammo--;
+            const pxX = gridX + tgt.c * CELL + CELL/2;
+            const pxY = gridY + tgt.r * CELL + CELL/2;
+            cannon.fireAnim = { x1:cpos.x, y1:cpos.y, x2:pxX, y2:pxY, life:1, color:beamColor };
+            for (let p = 0; p < 10; p++)
+              effects.push({ x:pxX, y:pxY, vx:(Math.random()-.5)*100, vy:(Math.random()-.5)*100, color:beamColor, life:1 });
+            cannon.pulse = 1;
+            updateProgress();
+            document.getElementById('score-num').textContent = score.toLocaleString();
+            renderShooters();
+          }
+        }
+      }
+    }
+    if (cannon.pulse > 0) cannon.pulse -= dt * 5;
+
+    // Fade fire anim
+    if (cannon.fireAnim) {
+      cannon.fireAnim.life -= dt * 6;
+      if (cannon.fireAnim.life <= 0) cannon.fireAnim = null;
+    }
+
+    // Ammo gone → delete; one lap done → park in waiting
+    if (cannon.ammo <= 0) {
+      cannons.splice(i, 1);
+      renderWaiting();
+    } else if (cannon.t >= cannon.endT) {
+      cannons.splice(i, 1);
+      if (waiting.length >= 5) {
+        showLose();
+        return;
+      }
+      waiting.push({ colorIdx: cannon.colorIdx, ammo: cannon.ammo, totalAmmo: cannon.totalAmmo });
+      renderWaiting();
+    }
+  }
+
+  // Cleanup stale shooters only when pixels were cleared this frame
+  if (needsCleanup) { needsCleanup = false; cleanupStaleShooters(); }
+
+  // Update particles
+  for (let i = effects.length - 1; i >= 0; i--) {
+    const e = effects[i];
+    e.x += e.vx * dt;
+    e.y += e.vy * dt;
+    e.life -= dt * 3;
+    if (e.life <= 0) effects.splice(i, 1);
+  }
+
+  draw();
+
+  // Win check
+  const allGone = grid.every(row => row.every(c => c === null));
+  if (allGone) { showWin(); return; }
+
+  animId = requestAnimationFrame(loop);
+}
+
+// ── DRAW ──────────────────────────────────────────────────────────────
+let beltOffset = 0; // animated belt
+
+function draw() {
+  beltOffset = (beltOffset + 0.5) % 20;
+  ctx.clearRect(0, 0, canvasW, canvasH);
+
+  // ── Background gradient
+  const bg = ctx.createLinearGradient(0, 0, canvasW, canvasH);
+  bg.addColorStop(0, '#0d1b2a');
+  bg.addColorStop(1, '#111827');
+  ctx.fillStyle = bg;
+  roundRect(ctx, 0, 0, canvasW, canvasH, 16); ctx.fill();
+
+  const bx = gridX - BELT/2, by = gridY - BELT/2;
+  const bw = COLS*CELL + BELT, bh = ROWS*CELL + BELT;
+
+  // ── Belt outer shadow
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#0a1628';
+  roundRect(ctx, bx-2, by-2, bw+4, bh+4, 10); ctx.fill();
+  ctx.restore();
+
+  // ── Belt base (metallic dark)
+  const beltGrad = ctx.createLinearGradient(bx, by, bx, by+bh);
+  beltGrad.addColorStop(0, '#1a3050');
+  beltGrad.addColorStop(0.5, '#0f2040');
+  beltGrad.addColorStop(1, '#1a3050');
+  ctx.fillStyle = beltGrad;
+  roundRect(ctx, bx, by, bw, bh, 10); ctx.fill();
+
+  // ── Animated belt chevrons (moving dashes showing direction)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(100,180,255,0.18)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([8, 12]);
+  ctx.lineDashOffset = -beltOffset;
+  // Top belt
+  ctx.beginPath(); ctx.moveTo(bx+10, by+BELT/2); ctx.lineTo(bx+bw-10, by+BELT/2); ctx.stroke();
+  // Bottom belt
+  ctx.lineDashOffset = beltOffset;
+  ctx.beginPath(); ctx.moveTo(bx+bw-10, by+bh-BELT/2); ctx.lineTo(bx+10, by+bh-BELT/2); ctx.stroke();
+  // Right belt
+  ctx.lineDashOffset = -beltOffset;
+  ctx.beginPath(); ctx.moveTo(bx+bw-BELT/2, by+10); ctx.lineTo(bx+bw-BELT/2, by+bh-10); ctx.stroke();
+  // Left belt
+  ctx.lineDashOffset = beltOffset;
+  ctx.beginPath(); ctx.moveTo(bx+BELT/2, by+bh-10); ctx.lineTo(bx+BELT/2, by+10); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // ── Belt inner border
+  ctx.strokeStyle = 'rgba(100,160,255,0.15)';
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, gridX-1, gridY-1, COLS*CELL+2, ROWS*CELL+2, 4);
+  ctx.stroke();
+
+  // ── Pixel grid background
+  ctx.fillStyle = '#070f1a';
+  roundRect(ctx, gridX, gridY, COLS*CELL, ROWS*CELL, 4); ctx.fill();
+
+  // ── Pixels
+  const t = performance.now() / 1000;
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++) {
+      const x = gridX + c*CELL, y = gridY + r*CELL;
+      const cell = grid[r][c];
+      if (!cell) {
+        ctx.fillStyle = '#050d18';
+        roundRect(ctx, x+1, y+1, CELL-2, CELL-2, 2); ctx.fill();
+      } else {
+        const hex = PALETTE[cell.color].hex;
+        const sp  = cell.special;
+
+        // Frozen: pulsing blue tint
+        const frozen = sp === 'frozen' && isFrozenBlocked(r, c);
+
+        // Main fill
+        ctx.fillStyle = frozen ? '#5bb8e8' : hex;
+        roundRect(ctx, x+1, y+1, CELL-2, CELL-2, 3); ctx.fill();
+
+        // Shine
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        roundRect(ctx, x+2, y+2, CELL*0.45, CELL*0.35, 2); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        roundRect(ctx, x+CELL*0.5, y+CELL*0.55, CELL*0.45, CELL*0.4, 2); ctx.fill();
+
+        // ── Special overlays
+        ctx.save();
+        ctx.font = `bold ${Math.max(8, CELL*0.45)}px serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const cx = x + CELL/2, cy = y + CELL/2;
+
+        if (sp === 'bonus') {
+          // Gold pulsing border
+          const pulse = 0.5 + 0.5*Math.sin(t*4 + r + c);
+          ctx.strokeStyle = `rgba(255,220,0,${0.6+pulse*0.4})`;
+          ctx.lineWidth = 2;
+          roundRect(ctx, x+1, y+1, CELL-2, CELL-2, 3); ctx.stroke();
+          ctx.fillStyle = '#ffe066'; ctx.fillText('⭐', cx, cy);
+        } else if (sp === 'armored') {
+          ctx.fillStyle = 'rgba(0,0,0,0.35)';
+          roundRect(ctx, x+1, y+1, CELL-2, CELL-2, 3); ctx.fill();
+          if (cell.cracked) {
+            // Draw crack lines
+            ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(cx, y+2); ctx.lineTo(cx-3, cy); ctx.lineTo(cx+2, cy+4); ctx.lineTo(cx, y+CELL-2); ctx.stroke();
+          }
+          ctx.fillStyle = '#ccc'; ctx.fillText('🔒', cx, cy);
+        } else if (sp === 'bomb') {
+          const pulse = 0.5 + 0.5*Math.sin(t*5 + r*c);
+          ctx.strokeStyle = `rgba(255,80,0,${0.5+pulse*0.5})`;
+          ctx.lineWidth = 2;
+          roundRect(ctx, x+1, y+1, CELL-2, CELL-2, 3); ctx.stroke();
+          ctx.fillStyle = '#ff6600'; ctx.fillText('💣', cx, cy);
+        } else if (sp === 'frozen') {
+          ctx.fillStyle = frozen ? 'rgba(120,200,255,0.45)' : 'rgba(120,200,255,0.2)';
+          roundRect(ctx, x+1, y+1, CELL-2, CELL-2, 3); ctx.fill();
+          ctx.fillStyle = '#aee'; ctx.fillText('❄️', cx, cy);
+        } else if (sp === 'linked') {
+          const pulse = 0.5 + 0.5*Math.sin(t*3 + r + c);
+          ctx.strokeStyle = `rgba(26,188,156,${0.5+pulse*0.5})`;
+          ctx.lineWidth = 2;
+          roundRect(ctx, x+1, y+1, CELL-2, CELL-2, 3); ctx.stroke();
+          ctx.fillStyle = '#1abc9c'; ctx.fillText('🔗', cx, cy);
+        }
+        ctx.restore();
+      }
+    }
+
+  // ── Tongue grab animations
+  cannons.forEach(cannon => {
+    if (!cannon.fireAnim) return;
+    const fa = cannon.fireAnim;
+    ctx.save();
+    // life goes 1→0; tongue shoots out fast then retracts
+    // t=1: tongue at mouth; t=0.5: tongue fully extended; t=0: retracted
+    const extended = fa.life > 0.5 ? (1 - fa.life) * 2 : fa.life * 2; // 0→1→0
+    const tx = fa.x1 + (fa.x2 - fa.x1) * extended;
+    const ty = fa.y1 + (fa.y2 - fa.y1) * extended;
+
+    // slight wobble control point for organic tongue feel
+    const mx = (fa.x1 + tx) / 2 + (fa.y2 - fa.y1) * 0.08 * Math.sin(fa.life * Math.PI * 4);
+    const my = (fa.y1 + ty) / 2 - (fa.x2 - fa.x1) * 0.08 * Math.sin(fa.life * Math.PI * 4);
+
+    ctx.globalAlpha = 0.85;
+    // tongue shaft
+    ctx.strokeStyle = '#ff2255';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = '#ff2255';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(fa.x1, fa.y1);
+    ctx.quadraticCurveTo(mx, my, tx, ty);
+    ctx.stroke();
+
+    // fork at the tip (only visible near full extension)
+    if (extended > 0.6) {
+      const forkLen = 6 * extended;
+      const dx = tx - fa.x1, dy = ty - fa.y1;
+      const len = Math.sqrt(dx*dx + dy*dy) || 1;
+      const ux = dx/len, uy = dy/len;
+      const px = -uy, py = ux; // perpendicular
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx + (ux + px*0.5)*forkLen, ty + (uy + py*0.5)*forkLen);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx + (ux - px*0.5)*forkLen, ty + (uy - py*0.5)*forkLen);
+      ctx.stroke();
+    }
+
+    // small sticky dot at tip when fully extended
+    if (extended > 0.75) {
+      ctx.globalAlpha = (extended - 0.75) * 4 * 0.85;
+      ctx.fillStyle = '#ff2255';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(tx, ty, 4 * extended, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+
+  // ── Particles
+  effects.forEach(e => {
+    ctx.save();
+    ctx.globalAlpha = e.life;
+    ctx.fillStyle = e.color;
+    ctx.shadowColor = e.color;
+    ctx.shadowBlur = 10;
+    const size = 2 + e.life * 3;
+    ctx.beginPath(); ctx.arc(e.x, e.y, size, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+
+  // ── Cannons
+  cannons.forEach(cannon => {
+    const pos = beltPosToXY(cannon.t);
+    const R = BELT * 0.44 * (1 + (cannon.pulse || 0) * 0.3);
+    const hex = PALETTE[cannon.colorIdx].hex;
+    const sc = R / 11; // gecko scale: 11 ≈ half of 22 viewBox units
+
+    // Always face inward toward the puzzle grid
+    const s2 = ((cannon.t % TOTAL_STEPS) + TOTAL_STEPS) % TOTAL_STEPS;
+    let angle = 0;
+    if      (s2 < COLS)            angle = Math.PI;       // top belt → face down into grid
+    else if (s2 < COLS+ROWS)       angle = -Math.PI/2;   // right belt → face left into grid
+    else if (s2 < 2*COLS+ROWS)     angle = 0;            // bottom belt → face up into grid
+    else                           angle = Math.PI/2;     // left belt → face right into grid
+
+    // Tongue length pulses when firing
+    const tongueLen = 10*sc + (cannon.pulse || 0) * 8*sc;
+
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    ctx.rotate(angle);
+
+    // glow
+    ctx.shadowColor = hex;
+    ctx.shadowBlur  = 14;
+
+    // tail
+    ctx.fillStyle = hex;
+    ctx.beginPath();
+    ctx.moveTo(0, 13*sc);
+    ctx.quadraticCurveTo(-8*sc, 18*sc, -12*sc, 16*sc);
+    ctx.quadraticCurveTo(-6*sc, 14*sc, -4*sc, 10*sc);
+    ctx.fill();
+
+    // body
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = hex;
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 4*sc, 9*sc, 13*sc, 0, 0, Math.PI*2);
+    ctx.fill(); ctx.stroke();
+
+    // back legs
+    ctx.strokeStyle = hex;
+    ctx.lineWidth = 3.5*sc;
+    ctx.lineCap = 'round';
+    // back-left
+    ctx.beginPath(); ctx.moveTo(-8*sc, 9*sc); ctx.lineTo(-16*sc, 17*sc); ctx.stroke();
+    ctx.lineWidth = 2*sc;
+    ctx.beginPath(); ctx.moveTo(-16*sc,17*sc); ctx.lineTo(-19*sc,14*sc); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-16*sc,17*sc); ctx.lineTo(-17*sc,20*sc); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-16*sc,17*sc); ctx.lineTo(-19*sc,18*sc); ctx.stroke();
+    // back-right
+    ctx.lineWidth = 3.5*sc;
+    ctx.beginPath(); ctx.moveTo(8*sc, 9*sc); ctx.lineTo(16*sc, 17*sc); ctx.stroke();
+    ctx.lineWidth = 2*sc;
+    ctx.beginPath(); ctx.moveTo(16*sc,17*sc); ctx.lineTo(19*sc,14*sc); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(16*sc,17*sc); ctx.lineTo(17*sc,20*sc); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(16*sc,17*sc); ctx.lineTo(19*sc,18*sc); ctx.stroke();
+    // front-left
+    ctx.lineWidth = 3.5*sc;
+    ctx.beginPath(); ctx.moveTo(-8*sc,-1*sc); ctx.lineTo(-16*sc,-9*sc); ctx.stroke();
+    ctx.lineWidth = 2*sc;
+    ctx.beginPath(); ctx.moveTo(-16*sc,-9*sc); ctx.lineTo(-19*sc,-11*sc); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-16*sc,-9*sc); ctx.lineTo(-17*sc,-13*sc); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-16*sc,-9*sc); ctx.lineTo(-19*sc,-8*sc); ctx.stroke();
+    // front-right
+    ctx.lineWidth = 3.5*sc;
+    ctx.beginPath(); ctx.moveTo(8*sc,-1*sc); ctx.lineTo(16*sc,-9*sc); ctx.stroke();
+    ctx.lineWidth = 2*sc;
+    ctx.beginPath(); ctx.moveTo(16*sc,-9*sc); ctx.lineTo(19*sc,-11*sc); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(16*sc,-9*sc); ctx.lineTo(17*sc,-13*sc); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(16*sc,-9*sc); ctx.lineTo(19*sc,-8*sc); ctx.stroke();
+
+    // head
+    ctx.fillStyle = hex;
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, -11*sc, 7*sc, 6*sc, 0, 0, Math.PI*2);
+    ctx.fill(); ctx.stroke();
+
+    // eyes
+    ctx.fillStyle = 'rgba(0,0,0,0.75)';
+    ctx.beginPath(); ctx.arc(-3*sc, -13*sc, 2*sc, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(3*sc,  -13*sc, 2*sc, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'white';
+    ctx.beginPath(); ctx.arc(-2.3*sc,-13.6*sc, 0.7*sc, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(3.7*sc, -13.6*sc, 0.7*sc, 0, Math.PI*2); ctx.fill();
+
+    // tongue — forked, shoots toward grid (head is in -y direction in local space)
+    ctx.strokeStyle = '#ff2255';
+    ctx.lineWidth = 1.5*sc;
+    ctx.lineCap = 'round';
+    // base of tongue from snout tip
+    ctx.beginPath(); ctx.moveTo(0, -17*sc); ctx.lineTo(0, -17*sc - tongueLen * 0.65); ctx.stroke();
+    // left fork
+    ctx.beginPath(); ctx.moveTo(0, -17*sc - tongueLen * 0.65); ctx.lineTo(-3*sc, -17*sc - tongueLen); ctx.stroke();
+    // right fork
+    ctx.beginPath(); ctx.moveTo(0, -17*sc - tongueLen * 0.65); ctx.lineTo(3*sc, -17*sc - tongueLen); ctx.stroke();
+
+    // ammo label
+    const fontSize = Math.max(8, Math.floor(R*1.1));
+    ctx.font = `900 ${fontSize}px Segoe UI`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.strokeText(cannon.ammo, 0, 4*sc);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(cannon.ammo, 0, 4*sc);
+
+    ctx.restore();
+  });
+}
+
+function lighten(hex, amt) {
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return `rgb(${Math.min(255,r+amt*255)},${Math.min(255,g+amt*255)},${Math.min(255,b+amt*255)})`;
+}
+function darken(hex, amt) {
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return `rgb(${Math.max(0,r-amt*255)},${Math.max(0,g-amt*255)},${Math.max(0,b-amt*255)})`;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.lineTo(x+w-r, y);
+  ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+  ctx.lineTo(x+w, y+h-r);
+  ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  ctx.lineTo(x+r, y+h);
+  ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+  ctx.lineTo(x, y+r);
+  ctx.quadraticCurveTo(x, y, x+r, y);
+  ctx.closePath();
+}
+
+function getRemainingPx(colorIdx) {
+  let n = 0;
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (grid[r][c] && grid[r][c].color === colorIdx) n += grid[r][c].hp;
+  return n;
+}
+
+// ── UI ────────────────────────────────────────────────────────────────
+function renderShooters() {
+  const container = document.getElementById('shooters-row');
+  const total = 9;
+  while (container.children.length < total) {
+    const div = document.createElement('div');
+    container.appendChild(div);
+  }
+  while (container.children.length > total) container.removeChild(container.lastChild);
+
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 3; col++) {
+      const wrap = container.children[row * 3 + col];
+      const sh = columns[col] ? columns[col][row] : null;
+      wrap.className = 'shooter next';
+      wrap.dataset.col = col;
+      wrap.dataset.row = row;
+      if (!sh) {
+        wrap.style.opacity = '0';
+        wrap.style.pointerEvents = 'none';
+        wrap.style.cursor = 'default';
+        wrap.innerHTML = '';
+      } else if (row === 0) {
+        wrap.style.opacity = '1';
+        wrap.style.pointerEvents = 'auto';
+        wrap.style.cursor = 'pointer';
+        wrap.innerHTML = geckoSVG(PALETTE[sh.colorIdx].hex, sh.ammo, false);
+      } else {
+        wrap.style.opacity = '0.35';
+        wrap.style.pointerEvents = 'none';
+        wrap.style.cursor = 'default';
+        wrap.innerHTML = geckoSVG(PALETTE[sh.colorIdx].hex, sh.ammo, false);
+      }
+    }
+  }
+}
+
+function geckoSVG(color, ammo, dashed) {
+  const border = dashed ? `stroke-dasharray="4 2"` : '';
+  const outline = dashed ? `rgba(255,255,255,0.4)` : `rgba(255,255,255,0.35)`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44" style="display:block">
+    <!-- tail -->
+    <path d="M22 36 Q14 42 10 40 Q16 38 18 34" fill="${color}" stroke="rgba(0,0,0,0.25)" stroke-width="1"/>
+    <!-- body -->
+    <ellipse cx="22" cy="26" rx="9" ry="13" fill="${color}" stroke="${outline}" stroke-width="1.5" ${border}/>
+    <!-- back-left leg -->
+    <line x1="14" y1="30" x2="6" y2="38" stroke="${color}" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="6" y1="38" x2="4" y2="35" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+    <line x1="6" y1="38" x2="5" y2="41" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+    <line x1="6" y1="38" x2="3" y2="40" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+    <!-- back-right leg -->
+    <line x1="30" y1="30" x2="38" y2="38" stroke="${color}" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="38" y1="38" x2="40" y2="35" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+    <line x1="38" y1="38" x2="41" y2="41" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+    <line x1="38" y1="38" x2="39" y2="35" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+    <!-- front-left leg -->
+    <line x1="14" y1="20" x2="6" y2="13" stroke="${color}" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="6" y1="13" x2="3" y2="11" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+    <line x1="6" y1="13" x2="5" y2="9" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+    <line x1="6" y1="13" x2="3" y2="15" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+    <!-- front-right leg -->
+    <line x1="30" y1="20" x2="38" y2="13" stroke="${color}" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="38" y1="13" x2="41" y2="11" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+    <line x1="38" y1="13" x2="40" y2="9" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+    <line x1="38" y1="13" x2="41" y2="15" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+    <!-- head -->
+    <ellipse cx="22" cy="11" rx="7" ry="6" fill="${color}" stroke="${outline}" stroke-width="1.5" ${border}/>
+    <!-- eyes -->
+    <circle cx="19" cy="9" r="2" fill="rgba(0,0,0,0.7)"/>
+    <circle cx="25" cy="9" r="2" fill="rgba(0,0,0,0.7)"/>
+    <circle cx="19.6" cy="8.4" r="0.7" fill="white"/>
+    <circle cx="25.6" cy="8.4" r="0.7" fill="white"/>
+    <!-- ammo number -->
+    <text x="22" y="29" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="900" fill="white" style="text-shadow:0 1px 3px rgba(0,0,0,0.8)">${ammo}</text>
+  </svg>`;
+}
+
+// Single delegated listener — set once, never replaced
+document.getElementById('shooters-row').addEventListener('pointerdown', e => {
+  const wrap = e.target.closest('[data-col]');
+  if (!wrap) return;
+  const row = +wrap.dataset.row;
+  const col = +wrap.dataset.col;
+  if (row === 0 && columns[col] && columns[col].length > 0) {
+    e.preventDefault();
+    sendShooter(col);
+  }
+});
+document.getElementById('waiting-row').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.shooter');
+  if (!el) return;
+  const idx = Array.from(el.parentNode.children).indexOf(el);
+  if (waiting[idx]) { e.preventDefault(); releaseWaiting(idx); }
+});
+
+function releaseWaiting(idx) {
+  const w = waiting.splice(idx, 1)[0];
+  cannons.push({ colorIdx: w.colorIdx, ammo: w.ammo,
+    t: COLS + ROWS, endT: COLS + ROWS + TOTAL_STEPS, speed: cannonSpeed, lastStep: -1, fireAnim: null, pulse: 0 });
+  renderWaiting();
+}
+
+function renderWaiting() {
+  const row = document.getElementById('waiting-row');
+  while (row.children.length < 5) row.appendChild(document.createElement('div'));
+
+  for (let i = 0; i < 5; i++) {
+    const el = row.children[i];
+    const w  = waiting[i];
+    el.className = 'shooter next';
+    if (w) {
+      const hex = PALETTE[w.colorIdx].hex;
+      el.style.opacity = '0.9';
+      el.innerHTML = geckoSVG(hex, w.ammo, true);
+      el.onclick = () => releaseWaiting(i);
+    } else {
+      el.style.opacity = '1';
+      el.innerHTML = `<div style="width:44px;height:44px;border-radius:50%;border:2px dashed rgba(255,255,255,0.15)"></div>`;
+      el.onclick = null;
+    }
+  }
+}
+
+function updateProgress() {
+  const pct = totalPx ? Math.round(clearedPx / totalPx * 100) : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('pct-text').textContent = pct + '%';
+  document.getElementById('rem-text').textContent = (totalPx - clearedPx) + ' left';
+}
+
+function showWin() {
+  cancelAnimationFrame(animId);
+  cannons = []; waiting = []; hand = [];
+  renderWaiting(); renderShooters();
+  score += (levelIdx + 1) * 300;
+  document.getElementById('score-num').textContent = score.toLocaleString();
+  document.getElementById('overlay-title').textContent = '🎉 Clear!';
+  document.getElementById('overlay-sub').textContent = `Score: ${score.toLocaleString()}`;
+  document.getElementById('overlay-btn').textContent  = 'Next Level →';
+  document.getElementById('overlay').classList.add('show');
+}
+
+function showLose() {
+  cancelAnimationFrame(animId);
+  cannons = []; waiting = []; hand = [];
+  renderWaiting(); renderShooters();
+  document.getElementById('overlay-title').textContent = '💥 Queue Full!';
+  document.getElementById('overlay-sub').textContent = 'Tap waiting cannons before they pile up';
+  document.getElementById('overlay-btn').textContent  = 'Try Again';
+  document.getElementById('overlay').classList.add('show');
+}
+
+function handleOverlay() {
+  const btn = document.getElementById('overlay-btn').textContent;
+  if (btn === 'Try Again') restartLevel();
+  else nextLevel();
+}
+function saveProgress() {
+  localStorage.setItem('pf_level', levelIdx);
+  localStorage.setItem('pf_score', score);
+  const max = Math.max(levelIdx, parseInt(localStorage.getItem('pf_max') || '0'));
+  localStorage.setItem('pf_max', max);
+}
+function nextLevel()    { startLevel(levelIdx + 1); saveProgress(); }
+function restartLevel() { startLevel(levelIdx); }
+function resetProgress() {
+  if (!confirm('Reset all progress and start from Level 1?')) return;
+  localStorage.removeItem('pf_level');
+  localStorage.removeItem('pf_score');
+  localStorage.removeItem('pf_max');
+  score = 0;
+  closeMenu();
+  startLevel(0);
+}
+
+function openMenu() {
+  cancelAnimationFrame(animId);
+  const maxUnlocked = Math.max(levelIdx, parseInt(localStorage.getItem('pf_max') || '0'));
+  const grid = document.getElementById('level-grid');
+  grid.innerHTML = '';
+  for (let i = 0; i <= maxUnlocked; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'lvl-btn' + (i === levelIdx ? ' current' : '');
+    btn.textContent = i + 1;
+    btn.onclick = () => { closeMenu(); startLevel(i); };
+    grid.appendChild(btn);
+  }
+  document.getElementById('menu-overlay').classList.add('show');
+}
+
+function closeMenu() {
+  document.getElementById('menu-overlay').classList.remove('show');
+  lastTime = performance.now();
+  loop(lastTime);
+}
+
+// ── START ─────────────────────────────────────────────────────────────
+const savedLevel = parseInt(localStorage.getItem('pf_level') || '0');
+score = parseInt(localStorage.getItem('pf_score') || '0');
+document.getElementById('score-num').textContent = score.toLocaleString();
+startLevel(savedLevel);
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js');
+}
+</script>
+</body>
+</html>
